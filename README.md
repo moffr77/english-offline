@@ -3,8 +3,8 @@
 تطبيق أندرويد للتعلّم، شغّال بدون أي اتصال بالإنترنت: مفيش صلاحية إنترنت في التطبيق أصلًا، وكل المحتوى والصوت مدمج جوه الملف.
 
 ## التحميل
-- آخر نسخة APK: [masar-5.4.apk](https://github.com/moffr77/english-offline/releases/download/v1.0/masar-5.4.apk) — حوالي 22.5 ميجا، versionCode 44.
-- المصدر كامل (كل الملفات: app.js و app.css و data.js و audio.js و content والبناء): [masar-source-5.4.zip](https://github.com/moffr77/english-offline/releases/download/v1.0/masar-source-5.4.zip)
+- آخر نسخة APK: [masar-5.6.apk](https://github.com/moffr77/english-offline/releases/download/v1.0/masar-5.6.apk) — حوالي 23.3 ميجا، versionCode 46.
+- المصدر كامل (كل الملفات: app.js و app.css و data.js و audio.js و content والبناء): [masar-source-5.6.zip](https://github.com/moffr77/english-offline/releases/download/v1.0/masar-source-5.6.zip)
 
 ## المسارات
 - **إنجليزي**: الحروف والأصوات، أكثر من 1500 كلمة بالأمثلة والنطق، 180 عبارة يومية في 15 موقف، 24 درس قواعد، 12 محادثة مسموعة، 30 فعل شاذ، 12 نص قراءة بأسئلة فهم، وتمارين استماع.
@@ -13,7 +13,7 @@
 
 ## الميزات
 - واجهة عربي RTL، وضع نهاري وليلي، أزرار كبيرة، وحجم خط بثلاث درجات.
-- صوت نطق مدمج (Opus 32kbps) — 3548 مقطع.
+- صوت نطق مدمج (Opus 32kbps) — 3702 مقطع.
 - بحث فوري في كل الكلمات والعبارات (عربي وإنجليزي).
 - «خطة النهاردة» بتقترح خطوات اليوم على حسب حالتك، و«كلمة النهاردة».
 - نجمة لحفظ أي كلمة + صفحة «كلماتي المحفوظة».
