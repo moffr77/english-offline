@@ -3,8 +3,8 @@
 تطبيق أندرويد للتعلّم، شغّال بدون أي اتصال بالإنترنت: مفيش صلاحية إنترنت في التطبيق أصلًا، وكل المحتوى والصوت مدمج جوه الملف.
 
 ## التحميل
-- آخر نسخة APK: [masar-5.7.apk](https://github.com/moffr77/english-offline/releases/download/v1.0/masar-5.7.apk) — حوالي 23.3 ميجا، versionCode 47.
-- المصدر كامل (كل الملفات: app.js و app.css و data.js و audio.js و content والبناء): [masar-source-5.7.zip](https://github.com/moffr77/english-offline/releases/download/v1.0/masar-source-5.7.zip)
+- آخر نسخة APK: [masar-5.9.apk](https://github.com/moffr77/english-offline/releases/download/v1.0/masar-5.9.apk) — حوالي 23.3 ميجا، versionCode 49.
+- المصدر كامل (كل الملفات: app.js و app.css و data.js و audio.js و content والبناء): [masar-source-5.9.zip](https://github.com/moffr77/english-offline/releases/download/v1.0/masar-source-5.9.zip)
 
 ## المسارات
 - **إنجليزي**: الحروف والأصوات، أكثر من 1500 كلمة بالأمثلة والنطق، 180 عبارة يومية في 15 موقف، 24 درس قواعد، 12 محادثة مسموعة، 30 فعل شاذ، 12 نص قراءة بأسئلة فهم، وتمارين استماع.
