@@ -1,3 +1,8 @@
 *.bak
 *.apk
 *.jks
+out/
+audio.js
+audio_jobs.jsonl
+wav/
+opus/
