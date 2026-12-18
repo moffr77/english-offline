@@ -7,7 +7,7 @@ BT=${BT:-/tmp/dl/sdk/android-14}
 JAR=${JAR:-/tmp/dl/sdk/android-35/android.jar}
 JDK=${JDK:-/tmp/dl/jdk/bin}
 KEYSTORE=${KEYSTORE:-$ROOT/keystore.jks}
-KS_PASS=${KS_PASS:-masar2026}
+KS_PASS=${KS_PASS:?set KS_PASS — the keystore password never lives in the repo}
 KS_ALIAS=${KS_ALIAS:-masar}
 VER=$(head -1 "$ROOT/VERSION")
 

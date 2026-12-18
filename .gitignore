@@ -6,3 +6,13 @@ audio.js
 audio_jobs.jsonl
 wav/
 opus/
+out/
+android/
+dist/
+build/
+data.js
+audio.js
+masar-*.apk
+*.apk
+*.keystore
+*.jks
