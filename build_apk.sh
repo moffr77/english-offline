@@ -14,6 +14,9 @@ VER=$(head -1 "$ROOT/VERSION")
 cd "$ROOT"
 rm -rf out && mkdir -p out/gen out/obj out/dex out/assets
 cp app.js app.css index.html data.js out/assets/
+# رقم النسخة وتوكن الكاش بيتكتبوا وقت البناء من نفس المصدر — مستحيل يختلفوا عن المانيفست
+TOKEN=$(cat app.js app.css data.js index.html 2>/dev/null | sha256sum | cut -c1-12)
+sed -i "s|__APP_VERSION__|$VER|g; s|__BUILD_TOKEN__|$TOKEN|g" out/assets/index.html
 [ -f audio.js ] && cp audio.js out/assets/
 
 $BT/aapt2 compile --dir android/res -o out/res.zip
