@@ -39,7 +39,11 @@ if [ -z "${BT:-}" ] || [ -z "${JAR:-}" ]; then
 fi
 mkdir -p build dist
 if [ -n "${SIGNING_B64:-}" ]; then
-  printf '%s' "$SIGNING_B64" | base64 -d > build/signing.bin
+  # the secret may be the JSON bundle itself or a base64 of it; accept both
+  case "$SIGNING_B64" in
+    \{*) printf '%s' "$SIGNING_B64" > build/signing.bin ;;
+    *)   printf '%s' "$SIGNING_B64" | base64 -d > build/signing.bin ;;
+  esac
   if python3 tools/read-signing.py build/signing.bin; then
     export KEYSTORE=build/ks.jks KS_PASS="$(cat build/kspass)" KS_ALIAS="$(cat build/alias)"
     KEY_PASS_FILE=build/keypass
