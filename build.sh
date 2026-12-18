@@ -17,9 +17,11 @@ echo "[1/5] data (version $V)"
 python3 build_data.py
 
 echo "[2/5] narration"
-if [ "${SKIP_AUDIO:-0}" = "1" ]; then
-  [ -f audio.js ] || echo "/* audio not generated in this build */" > audio.js
-  echo "SKIP_AUDIO=1: keeping the audio that is here"
+# audio.js is a checked-in asset: the narration is content, and a clean clone has
+# to produce the shipped APK without downloading a TTS model to /tmp. gen_audio.py
+# regenerates it only when the file is missing.
+if [ -f audio.js ]; then
+  echo "using the audio in the repo ($(wc -c < audio.js) bytes)"
 else
   python3 gen_audio.py
 fi

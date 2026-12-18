@@ -2,7 +2,6 @@
 *.apk
 *.jks
 out/
-audio.js
 audio_jobs.jsonl
 wav/
 opus/
@@ -11,7 +10,6 @@ android/
 dist/
 build/
 data.js
-audio.js
 masar-*.apk
 *.apk
 *.keystore
