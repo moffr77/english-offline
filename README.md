@@ -3,8 +3,8 @@
 تطبيق أندرويد للتعلّم، شغّال بدون أي اتصال بالإنترنت: مفيش صلاحية إنترنت في التطبيق أصلًا، وكل المحتوى والصوت مدمج جوه الملف.
 
 ## التحميل
-- آخر نسخة APK: [masar-5.13.apk](https://github.com/moffr77/english-offline/releases/download/v1.0/masar-5.13.apk) — حوالي 23.3 ميجا ، versionCode 53.
-- المصدر كامل (كل الملفات: app.js و app.css و data.js و audio.js و content والبناء): [masar-source-5.13.zip](https://github.com/moffr77/english-offline/releases/download/v1.0/masar-source-5.13.zip)
+- آخر نسخة APK: [masar-5.13.apk](https://github.com/moffr77/english-offline/releases/download/v5.13/masar-5.13.apk) — حوالي 23.3 ميجا ، versionCode 53.
+- المصدر كامل (كل الملفات: app.js و app.css و data.js و audio.js و content والبناء): [masar-source-5.13.zip](https://github.com/moffr77/english-offline/releases/download/v5.13/masar-source-5.13.zip)
 
 ## المسارات
 - **إنجليزي**: الحروف والأصوات، أكثر من 1500 كلمة بالأمثلة والنطق، 180 عبارة يومية في 15 موقف، 24 درس قواعد، 12 محادثة مسموعة، 30 فعل شاذ، 12 نص قراءة بأسئلة فهم، وتمارين استماع.
@@ -47,6 +47,9 @@ BT=/path/to/build-tools JAR=/path/to/android.jar JDK=/path/to/jdk/bin KEYSTORE=/
 - `build_apk.sh` → `masar-<VERSION>.apk`
 
 **التطابق:** `app.js` و`app.css` و`index.html` بيدخلوا الـAPK زي ما هم من غير أي تعديل، و`data.js` بيتولّد من `content.json` بنفس البايتات (md5: 8d614dea5725d1935c2fe28bc2369c87).
+
+
+**ملاحظة عن الأرقام:** كل الأرقام المعروضة لاتينية 0-9. التحويل مركزي في `toAr` جوه `app.js` — أي سكان على الملفات لازم يستثني `toAr` بالاسم (فيه نطاق `[٠-٩]` وجدول تحويل)، أو يفحص النص المعروض على الشاشات بس.
 
 **الترقيم:** `VERSION` فيه اسم الإصدار ورقمه، وهو نفسه الـrelease tag ونفسه اسم ملف الـAPK. مثال: `5.13` / `53` → tag `v5.13` → `masar-5.13.apk`.
 
