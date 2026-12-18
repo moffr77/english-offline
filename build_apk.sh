@@ -12,6 +12,8 @@ KS_ALIAS=${KS_ALIAS:-masar}
 VER=$(head -1 "$ROOT/VERSION")
 
 cd "$ROOT"
+# apksigner runs from out/, so the keystore path must be absolute
+case "$KEYSTORE" in /*) ;; *) KEYSTORE="$ROOT/$KEYSTORE" ;; esac
 rm -rf out && mkdir -p out/gen out/obj out/dex out/assets
 cp app.js app.css index.html data.js out/assets/
 # رقم النسخة وتوكن الكاش بيتكتبوا وقت البناء من نفس المصدر — مستحيل يختلفوا عن المانيفست
