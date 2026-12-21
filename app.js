@@ -48,12 +48,16 @@ function ensureGroup(g){
 }
 function playKey(key,btn){
   if(!key) return;
+  var hl=document.querySelector('.speaking'); if(hl) hl.classList.remove('speaking');
   ensureGroup(audioGroup(key)).then(function(){
     var d=window.__AUD&&window.__AUD[key];
     if(!d){toast('الصوت غير متاح');return}
     try{ if(player){player.pause();player.currentTime=0} }catch(e){}
     player=new Audio(d);
-    if(btn){btn.classList.add('playing');player.onended=function(){btn.classList.remove('playing')}}
+    var words=$$('[data-au="'+String(key).replace(/"/g,'')+'"]');
+    words.forEach(function(x){x.classList.add('speaking')});
+    var clearHl=function(){ words.forEach(function(x){x.classList.remove('speaking')}) };
+    if(btn){btn.classList.add('playing');player.onended=function(){btn.classList.remove('playing');clearHl()}}
     var p=player.play(); if(p&&p.catch) p.catch(function(){});
   });
 }
@@ -430,6 +434,27 @@ function screenFavs(){
   dr.style.marginTop='14px';
   dr.addEventListener('click',function(){ startFavDrill() });
   w.appendChild(dr);
+  var ex=el('button','btn ghost','صدّر الكلمات كملف CSV');
+  ex.style.marginTop='10px';
+  ex.addEventListener('click',function(){
+    var rows=[['english','arabic','example','unit']];
+    keys.forEach(function(k){
+      var pp=String(k).split('#'), ff=findUnit(pp[0]); if(!ff) return;
+      var cc=(ff.unit.cards||[])[parseInt(pp[1],10)]; if(!cc) return;
+      rows.push([cc.en||'',cc.ar||'',cc.ex||'',ff.unit.title||'']);
+    });
+    var csv=rows.map(function(r){return r.map(function(v){return '"'+String(v).replace(/"/g,'""')+'"'}).join(',')}).join('\n');
+    var name='masar-words-'+dayKey()+'.csv';
+    var b64=b64utf8(csv);
+    if(window.AndroidSave&&AndroidSave.saveBase64){
+      try{ AndroidSave.saveBase64(name,'text/csv',b64); toast('الملف اتحفظ في التنزيلات'); return }catch(e){}
+    }
+    var a=document.createElement('a');
+    a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);
+    a.download=name; document.body.appendChild(a); a.click(); a.remove();
+    toast('الملف اتنزّل');
+  });
+  w.appendChild(ex);
   return w;
 }
 
@@ -962,6 +987,15 @@ function screenProgress(){
       return '<div class="badge'+(b.ok?' on':'')+'"><div class="bi">'+b.icon+'</div><div class="bn">'+esc(b.name)+'</div><div class="bs">'+esc(b.sub)+'</div></div>';
     }).join('')+'</div>';
   w.appendChild(bd);
+
+  var lv=el('div','card'); lv.style.marginTop='12px';
+  lv.innerHTML='<div class="h2" style="margin:0">مستواك</div>'+
+    '<div class="muted" style="margin-top:4px">'+(S.level?('مستواك الحالي: '+esc(S.level)):'لسه ما عملتش اختبار المستوى')+'</div>';
+  var lvb=el('button','btn ghost','أعد اختبار المستوى');
+  lvb.style.marginTop='10px';
+  lvb.addEventListener('click',function(){ startLevelTest() });
+  lv.appendChild(lvb);
+  w.appendChild(lv);
 
   var nm=el('div','card'); nm.style.marginTop='12px';
   nm.innerHTML='<div class="h2">الاسم على الشهادة</div>';

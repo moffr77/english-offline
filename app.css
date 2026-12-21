@@ -190,3 +190,5 @@ body.light .confirm-ov{background:rgba(20,18,12,.35)}
 .bi{font-size:20px;line-height:1}
 .bn{font-size:12.5px;font-weight:800;margin-top:6px}
 .bs{font-size:10.5px;color:var(--muted);margin-top:3px;line-height:1.5}
+
+.speaking{color:var(--gold) !important;text-shadow:0 0 18px rgba(212,175,55,.45);transition:color .18s}
