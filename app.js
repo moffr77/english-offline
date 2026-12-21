@@ -17,7 +17,7 @@ function daysAr(n,short){
 
 /* ---------- state ---------- */
 var KEY='masar.v1';
-var S={xp:0,streak:0,lastDay:'',done:{},wrong:{},seen:{},theme:'dark',fav:{},fs:1,hist:{},name:''};
+var S={xp:0,streak:0,lastDay:'',done:{},wrong:{},seen:{},theme:'dark',fav:{},fs:1,hist:{},name:'',ok:{},level:'',onboarded:false,remind:{on:false,h:20,m:0}};
 function load(){try{var r=JSON.parse(localStorage.getItem(KEY)||'{}');for(var k in S) if(r[k]!==undefined) S[k]=r[k];}catch(e){}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function dayKey(d){d=d||new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
@@ -117,6 +117,17 @@ function trackProgress(track){
   return {done:done,tot:tot,pct:tot?Math.round(done*100/tot):0};
 }
 function wrongCount(){var n=0;for(var k in S.wrong) if(S.wrong[k]>0) n++;return n}
+function markAnswer(kk,good){
+  if(!kk) return;
+  if(good){
+    S.ok[kk]=(S.ok[kk]||0)+1;
+    if((S.ok[kk]||0)>=3){ delete S.ok[kk]; delete S.wrong[kk]; }
+  } else {
+    S.ok[kk]=0;
+    S.wrong[kk]=(S.wrong[kk]||0)+1;
+  }
+  save();
+}
 function addXp(n){S.xp=(S.xp||0)+n;var dk=dayKey();S.hist=S.hist||{};S.hist[dk]=(S.hist[dk]||0)+n;save()}
 
 /* ---------- theme ---------- */
@@ -139,6 +150,16 @@ $$('.tab').forEach(function(b){b.addEventListener('click',function(){
 window.addEventListener('load',function(){setTimeout(function(){var sp=$('#splash');if(sp)sp.classList.add('hide')},350)});
 stack=[{s:'home',p:{}}];
 render('home',{},true);
+if(!S.onboarded){ setTimeout(function(){ go('welcome',{},true) },60) }
+document.addEventListener('click',function(e){
+  var t=e.target&&e.target.closest?e.target.closest('[data-au]'):null;
+  if(!t) return;
+  if(t.classList.contains('play')||t.classList.contains('mini-play')) return;
+  var au=t.getAttribute('data-au'); if(!au) return;
+  e.preventDefault(); e.stopPropagation();
+  playKey(au,t);
+  t.classList.add('pulse'); setTimeout(function(){ t.classList.remove('pulse') },480);
+},true);
 
 /* ---------- screens ---------- */
 function render(screen,params,isBack){
@@ -158,6 +179,8 @@ function render(screen,params,isBack){
   else if(screen==='favs'){node=screenFavs();setBar('كلماتي المحفوظة','اللي علّمت عليه بنجمة',true)}
   else if(screen==='level'){node=screenLevel();setBar('اختبار تحديد المستوى','12 سؤال',true)}
   else if(screen==='passage'){node=screenPassage(params);setBar(params.title||'قراءة','نص وأسئلة فهم',true)}
+  else if(screen==='welcome'){node=screenWelcome();setBar('أهلًا بيك في مَسَار','خطوة واحدة قبل ما نبدأ',false)}
+  else if(screen==='hard'){node=screenHard();setBar('كلماتي الصعبة','بتتشال لما تجاوبها صح 3 مرات ورا بعض',true)}
   else {node=screenHome();setTab('home')}
   v.appendChild(node);
   v.style.zoom=(S.fs&&S.fs>1)?S.fs:'';
@@ -225,7 +248,7 @@ function screenHome(){
   var nextUnit=null;
   (function(){
     var enT=DATA.tracks.filter(function(t){return t.id==='english'})[0];
-    if(enT){ enT.units.some(function(u){ if(!S.done[u.id]&&u.kind!=='mixed'){ nextUnit=u; return true } return false }) }
+    if(enT){ enT.units.some(function(u){ if(!S.done[u.id]&&u.kind!=='mixed'&&!S.seen[u.id]){ nextUnit=u; return true } return false }) }
   })();
   var rdUnit=null;
   (function(){
@@ -242,6 +265,7 @@ function screenHome(){
     r.addEventListener('click',fn);
     planRows.appendChild(r);
   }
+  if(wcn) planRow('كلماتي الصعبة ('+toAr(wcn)+')','بتتشال لما تجاوبها صح 3 مرات ورا بعض',function(){go('hard',{})});
   if(wcn) planRow('راجع '+toAr(wcn)+' كلمة غلطت فيها','مراجعة سريعة قبل أي حاجة جديدة',function(){stack=[];go('review',{},true)});
   if(nextUnit) planRow('كمّل درس: '+nextUnit.title,'أول درس لسه مفتوحش في المسار',function(){
     if(nextUnit.kind==='code') go('code',{unitId:nextUnit.id,title:nextUnit.title});
@@ -383,7 +407,7 @@ function screenFavs(){
     var parts=String(k).split('#'), f=findUnit(parts[0]); if(!f) return;
     var idx=parseInt(parts[1],10), c=(f.unit.cards||[])[idx]; if(!c) return;
     var row=el('div','lesson');
-    row.innerHTML='<div class="grow"><div style="font-size:17px;font-weight:800">'+esc(c.en)+'</div>'+
+    row.innerHTML='<div class="grow"><div style="font-size:17px;font-weight:800"'+(c.au?' data-au="'+esc(c.au)+'"':'')+'>'+esc(c.en)+'</div>'+
       '<div class="muted" style="margin-top:2px">'+esc(c.ar)+'</div>'+
       '<div class="muted" style="margin-top:2px;font-size:11px">'+esc(f.unit.title)+'</div></div>'+
       '<div class="mini-play">'+IC_PLAY+'</div>';
@@ -466,10 +490,10 @@ function screenStudy(params){
   card.style.marginTop='14px';
   var isAlpha=u.kind==='alpha';
   card.innerHTML='<button class="play" aria-label="تشغيل">'+IC_PLAY+'</button>'+
-    '<div class="en">'+esc(c.en)+'</div>'+
+    '<div class="en"'+(c.au?' data-au="'+esc(c.au)+'"':'')+'>'+esc(c.en)+'</div>'+
     (c.ph?'<div class="ph">'+esc(c.ph)+'</div>':'')+
     '<div class="ar">'+esc(c.ar)+'</div>'+
-    (c.ex?'<div class="ex"><div class="een">'+esc(c.ex)+'</div>'+(c.exAr?'<div class="ear">'+esc(c.exAr)+'</div>':'')+
+    (c.ex?'<div class="ex"><div class="een"'+(c.auEx?' data-au="'+esc(c.auEx)+'"':'')+'>'+esc(c.ex)+'</div>'+(c.exAr?'<div class="ear">'+esc(c.exAr)+'</div>':'')+
       (c.auEx?'<div style="margin-top:12px"><button class="mini-play explay" aria-label="تشغيل المثال">'+IC_PLAY+'</button></div>':'')+
       '</div>':'');
   var favKey=u.id+'#'+i;
@@ -628,9 +652,8 @@ function screenQuiz(params){
       var ok=val===String(q.answer).trim().toLowerCase();
       Q.answered=true; if(ok) Q.correct++;
       var kk=(q.key||cardKey(Q.unit,q.ci));
-      if(ok){ if(S.wrong[kk]){S.wrong[kk]--; if(S.wrong[kk]<=0) delete S.wrong[kk]} }
-      else { S.wrong[kk]=(S.wrong[kk]||0)+1; Q.missed=Q.missed||[]; Q.missed.push(q.card); }
-      save();
+      markAnswer(kk,ok);
+      if(!ok){ Q.missed=Q.missed||[]; Q.missed.push(q.card); }
       ti.disabled=true;
       var fb=el('div','feedback '+(ok?'ok':'no'));
       fb.innerHTML='<b>'+(ok?'صح ✓':'الصح: '+esc(q.answer))+'</b>'+(q.why?'<div class="muted" style="margin-top:6px">'+esc(q.why)+'</div>':'');
@@ -653,13 +676,12 @@ function screenQuiz(params){
       if(Q.answered) return;
       Q.answered=true;
       var good=(k===q.a);
-      if(good){Q.correct++;b.classList.add('good');if(q.card&&q.ci!=null){var kk=(q.key||cardKey(Q.unit,q.ci));if(S.wrong[kk]){S.wrong[kk]--;if(S.wrong[kk]<=0) delete S.wrong[kk]}}}
+      if(good){Q.correct++;b.classList.add('good');if(q.card&&q.ci!=null){markAnswer((q.key||cardKey(Q.unit,q.ci)),true)}}
       else{b.classList.add('bad');
         $$('.opt',opts).forEach(function(x,j){if(j===q.a)x.classList.add('good')});
-        if(q.card&&q.ci!=null){var kk2=(q.key||cardKey(Q.unit,q.ci));S.wrong[kk2]=(S.wrong[kk2]||0)+1}
+        if(q.card&&q.ci!=null){markAnswer((q.key||cardKey(Q.unit,q.ci)),false)}
         Q.missed=Q.missed||[]; if(q.card) Q.missed.push(q.card);
       }
-      save();
       var fb=el('div','feedback '+(good?'ok':'no'));
       fb.innerHTML='<b>'+(good?'صح ✓':'الإجابة الصح: '+esc(q.opts[q.a]))+'</b>'+(q.why?'<div class="muted" style="margin-top:6px">'+esc(q.why)+'</div>':'');
       card.appendChild(fb);
@@ -677,6 +699,7 @@ function quizResult(w){
   var pct=Math.round(Q.correct*100/Q.qs.length);
   if(Q.unit&&Q.unit.id==='level'){
     var lvl=pct>=80?'متقدم':(pct>=50?'متوسط':'مبتدئ');
+    applyLevel(lvl);
     var msg=(pct>=80)
       ? 'مستواك حلو. ابدأ من دروس القواعد المتقدمة (المضارع التام والشرطية) وكمّل على الكلمات الجديدة.'
       : ((pct>=50) ? 'أساسك موجود. ابدأ بمراجعة القواعد الأساسية (الأزمنة والضمائر) وبعدها الكلمات.'
@@ -707,7 +730,7 @@ function quizResult(w){
     Q.missed.forEach(function(c){
       if(!c||!c.en||seen[c.en]) return; seen[c.en]=1;
       var r=el('div','lesson');
-      r.innerHTML='<div class="grow"><div class="ltitle" style="direction:ltr;text-align:right">'+esc(c.en)+'</div>'+
+      r.innerHTML='<div class="grow"><div class="ltitle"'+(c.au?' data-au="'+esc(c.au)+'"':'')+' style="direction:ltr;text-align:right">'+esc(c.en)+'</div>'+
         '<div class="lsub">'+esc(c.ar)+'</div></div><div class="mini-play">'+IC_PLAY+'</div>';
       var pb=$('.mini-play',r);
       pb.addEventListener('click',function(ev){ev.stopPropagation();playKey(c.au,pb)});
@@ -877,6 +900,46 @@ function screenProgress(){
   bk.appendChild(bkRow); bk.appendChild(bkTxt);
   w.appendChild(bk);
 
+  var rc=el('div','card'); rc.style.marginTop='12px';
+  rc.innerHTML='<div class="h2" style="margin:0">تذكير يومي</div><div class="muted" style="margin-top:4px">إشعار واحد في اليوم. تقدر تقفله أو تغيّر وقته.</div>';
+  var rrow=el('div','row between'); rrow.style.marginTop='10px'; rrow.style.gap='10px';
+  S.remind=S.remind||{on:false,h:20,m:0};
+  var tog=el('button','btn'+(S.remind.on?' primary':' ghost'),S.remind.on?'مفتوح':'مقفول');
+  var ti=el('input'); ti.type='time';
+  ti.value=pad2(S.remind.h)+':'+pad2(S.remind.m);
+  ti.style.cssText='min-height:48px;border-radius:14px;border:1px solid var(--line);background:var(--surface2);color:var(--text);padding:0 12px;font-family:inherit;font-size:16px;direction:ltr;flex:0 0 auto';
+  function pushRemind(){
+    var parts=String(ti.value||'20:00').split(':');
+    var h=parseInt(parts[0],10), m=parseInt(parts[1],10);
+    if(isNaN(h))h=20; if(isNaN(m))m=0;
+    S.remind={on:!!S.remind.on,h:h,m:m}; save();
+    if(window.AndroidApp&&AndroidApp.setReminder){
+      try{ AndroidApp.setReminder(S.remind.on,h,m) }catch(e){}
+      toast(S.remind.on?('إشعار كل يوم الساعة '+toAr(h)+':'+pad2(m)):'التذكير اتقفل');
+    } else {
+      toast('التذكير بيشتغل جوه التطبيق على الموبايل');
+    }
+  }
+  tog.addEventListener('click',function(){
+    S.remind.on=!S.remind.on;
+    tog.className='btn'+(S.remind.on?' primary':' ghost');
+    tog.textContent=S.remind.on?'مفتوح':'مقفول';
+    pushRemind();
+  });
+  ti.addEventListener('change',pushRemind);
+  rrow.appendChild(tog); rrow.appendChild(ti);
+  rc.appendChild(rrow);
+  w.appendChild(rc);
+
+  var xc=el('div','card'); xc.style.marginTop='12px';
+  xc.innerHTML='<div class="h2" style="margin:0">نقل التقدم لموبايل تاني</div><div class="muted" style="margin-top:4px">صدّر ملف واحفظه في مكان آمن، وعلى الموبايل الجديد استورده.</div>';
+  var xr=el('div','btn-row'); xr.style.marginTop='10px';
+  var exB=el('button','btn primary','صدّر ملف التقدم');
+  exB.addEventListener('click',function(){ exportProgress() });
+  var imB=el('button','btn ghost','استورد من ملف');
+  imB.addEventListener('click',function(){ importProgress() });
+  xr.appendChild(exB); xr.appendChild(imB); xc.appendChild(xr); w.appendChild(xc);
+
   var rs=el('div','card'); rs.style.marginTop='12px';
   var rb=el('button','btn ghost','تصفير التقدم');
   rb.addEventListener('click',function(){
@@ -885,6 +948,101 @@ function screenProgress(){
     },'امسح');
   });
   rs.appendChild(rb); w.appendChild(rs);
+  return w;
+}
+
+/* ---------- welcome + level plan ---------- */
+function applyLevel(lvl){
+  S.level=lvl; S.onboarded=true;
+  var enT=DATA.tracks.filter(function(t){return t.id==='english'})[0];
+  var skipped=0;
+  if(enT){
+    enT.units.forEach(function(u){
+      if(lvl==='مبتدئ') return;
+      var basic=(u.kind==='alpha'||u.kind==='phonics');
+      var easyWords=(lvl==='متقدم'&&u.kind==='words'&&/^e_w[1-4]$/.test(u.id));
+      if(basic||easyWords){ if(!S.seen[u.id]){ S.seen[u.id]=1; skipped++ } }
+    });
+  }
+  save();
+  return skipped;
+}
+function screenWelcome(){
+  var w=el('div','screen');
+  var c=el('div','card');
+  c.innerHTML='<div class="h1" style="margin:0">أهلًا بيك في مَسَار</div>'+
+    '<div class="muted" style="margin-top:10px;line-height:2">تعلّم إنجليزي من غير إنترنت: كلمات وقواعد ونصوص وصوت، وكله متسجل على موبايلك.</div>'+
+    '<div class="muted" style="margin-top:10px;line-height:2">اختبار قصير (12 سؤال) يحدد مستواك، وعلى أساسه بنرتّب لك خطة المراجعة. ولو مش عايز، ابدأ من الأول خالص.</div>';
+  w.appendChild(c);
+  var b1=el('button','btn primary','اختبار قصير يحدد مستواي');
+  b1.style.marginTop='16px';
+  b1.addEventListener('click',function(){ S.onboarded=true; save(); startLevelTest() });
+  w.appendChild(b1);
+  var b2=el('button','btn ghost','أنا مبتدئ — ابدأ من الأول');
+  b2.style.marginTop='10px';
+  b2.addEventListener('click',function(){
+    applyLevel('مبتدئ'); stack=[]; go('home',{},true); toast('خطتك: مبتدئ — من الحروف والأصوات');
+  });
+  w.appendChild(b2);
+  return w;
+}
+
+/* ---------- hard words ---------- */
+function hardItems(){
+  var items=[];
+  for(var k in S.wrong){ if(S.wrong[k]>0){ var p=k.split('#'); var f=findUnit(p[0]); if(f&&f.unit.cards&&f.unit.cards[+p[1]]) items.push({key:k,unit:f.unit,idx:+p[1],card:f.unit.cards[+p[1]],n:S.wrong[k],ok:S.ok[k]||0}) } }
+  return items;
+}
+function startHardDrill(items){
+  if(!items||!items.length){ toast('مفيش كلمات صعبة'); return }
+  var all=[];
+  DATA.tracks.forEach(function(t){t.units.forEach(function(u){(u.cards||[]).forEach(function(c){ if(c.en&&c.ar) all.push(c) })});});
+  var qs=pickN(items,Math.min(12,items.length)).map(function(it){
+    var others=pickN(all.filter(function(c){return c.ar!==it.card.ar}),3);
+    var opts=shuffle([it.card].concat(others));
+    return {q:'معنى «'+it.card.en+'» إيه؟',qLtr:true,au:it.card.au,opts:opts.map(function(o){return o.ar}),a:opts.indexOf(it.card),card:it.card,ci:it.idx,key:it.key,why:it.card.en+' = '+it.card.ar};
+  });
+  Q={unit:{id:'hard',title:'كلماتي الصعبة',kind:'words'},qs:qs,i:0,correct:0,answered:false,drill:true};
+  go('quiz',{unitId:'hard',title:'كلماتي الصعبة'});
+}
+function screenHard(){
+  var w=el('div','screen');
+  var items=hardItems();
+  if(!items.length){
+    var e=el('div','card');
+    e.innerHTML='<div class="h1" style="text-align:center">مفيش كلمات صعبة</div>'+
+      '<div class="muted" style="text-align:center;margin-top:8px;line-height:1.9">كل كلمة تغلط فيها في أي تمرين بتتحوّل هنا، وبتتشال لوحدها لما تجاوبها صح 3 مرات ورا بعض.</div>';
+    w.appendChild(e);
+    var b=el('button','btn primary','ابدأ تمرين');
+    b.style.marginTop='14px';
+    b.addEventListener('click',function(){stack=[];go('home',{},true)});
+    w.appendChild(b);
+    return w;
+  }
+  var head=el('div','card');
+  head.innerHTML='<div class="h2" style="margin:0">'+toAr(items.length)+' كلمة صعبة</div>'+
+    '<div class="muted" style="margin-top:6px">داوس على الكلمة تسمعها. النقط تحت كل كلمة = إجابات صح ورا بعض؛ لما توصل 3 الكلمة تتشال لوحدها.</div>';
+  w.appendChild(head);
+  var list=el('div','section-list');
+  list.style.marginTop='12px';
+  items.forEach(function(it){
+    var r=el('div','lesson');
+    var dots='';
+    for(var i=0;i<3;i++) dots+='<i class="dot'+(i<it.ok?' on':'')+'"></i>';
+    r.innerHTML='<div class="grow"><div class="ltitle"'+(it.card.au?' data-au="'+esc(it.card.au)+'"':'')+' style="direction:ltr;text-align:right">'+esc(it.card.en)+'</div>'+
+      '<div class="lsub">'+esc(it.card.ar)+'</div>'+
+      '<div class="dots">'+dots+'</div></div>'+
+      '<div class="mini-play">'+IC_PLAY+'</div>';
+    var pl=$('.mini-play',r);
+    if(pl) pl.addEventListener('click',function(e){e.stopPropagation();playKey(it.card.au,pl)});
+    r.addEventListener('click',function(){go('study',{unitId:it.unit.id,title:it.unit.title,idx:it.idx})});
+    list.appendChild(r);
+  });
+  w.appendChild(list);
+  var go1=el('button','btn primary','تدرّب على الكلمات دي');
+  go1.style.marginTop='14px';
+  go1.addEventListener('click',function(){ startHardDrill(hardItems()) });
+  w.appendChild(go1);
   return w;
 }
 
@@ -908,7 +1066,7 @@ function screenReview(){
   var list=el('div','section-list');
   items.slice(0,40).forEach(function(it){
     var r=el('div','lesson');
-    r.innerHTML='<div class="num">'+toAr(it.n)+'</div><div class="grow"><div class="ltitle" style="direction:ltr;text-align:right">'+esc(it.card.en)+'</div>'+
+    r.innerHTML='<div class="num">'+toAr(it.n)+'</div><div class="grow"><div class="ltitle"'+(it.card.au?' data-au="'+esc(it.card.au)+'"':'')+' style="direction:ltr;text-align:right">'+esc(it.card.en)+'</div>'+
       '<div class="lsub">'+esc(it.card.ar)+'</div></div>'+
       '<div class="mini-play">'+IC_PLAY+'</div>';
     var pb=$('.mini-play',r);
@@ -1197,6 +1355,46 @@ function makeCertificate(track){
   toast('الشهادة اتنزلت');
 }
 
+function pad2(n){n=Number(n)||0;return (n<10?'0':'')+n}
+function b64utf8(str){
+  var bytes=new TextEncoder().encode(str), bin='';
+  for(var i=0;i<bytes.length;i++) bin+=String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+function exportProgress(){
+  var data=JSON.stringify({app:'masar',v:1,exported:new Date().toISOString(),state:S});
+  var name='masar-progress-'+dayKey()+'.json';
+  if(window.AndroidSave&&AndroidSave.saveBase64){
+    try{ AndroidSave.saveBase64(name,'application/json',b64utf8(data)); toast('الملف اتحفظ في مجلد التنزيلات'); return }catch(e){}
+  }
+  var a=document.createElement('a');
+  a.href='data:application/json;charset=utf-8,'+encodeURIComponent(data);
+  a.download=name; document.body.appendChild(a); a.click(); a.remove();
+  toast('الملف اتنزّل');
+}
+function applyImported(text){
+  try{
+    var o=JSON.parse(String(text||''));
+    var st=(o&&o.state)?o.state:o;
+    if(!st||typeof st!=='object') throw new Error('bad');
+    for(var k in S){ if(st[k]!==undefined) S[k]=st[k]; }
+    save(); toast('التقدم اترجع ✓'); render('progress',{},true); return true;
+  }catch(e){ toast('الملف مش صالح'); return false }
+}
+window.MasarImport=function(txt){ applyImported(txt) };
+function importProgress(){
+  if(window.AndroidApp&&AndroidApp.pickProgress){ try{ AndroidApp.pickProgress(); return }catch(e){} }
+  var inp=document.createElement('input'); inp.type='file'; inp.accept='application/json,.json,.txt';
+  inp.style.display='none'; document.body.appendChild(inp);
+  inp.addEventListener('change',function(){
+    var f=inp.files&&inp.files[0]; if(!f){ inp.remove(); return }
+    var rd=new FileReader();
+    rd.onload=function(){ applyImported(String(rd.result||'')); inp.remove() };
+    rd.onerror=function(){ toast('مش قادر أقرا الملف'); inp.remove() };
+    rd.readAsText(f);
+  });
+  inp.click();
+}
 function screenRead(params){
   var f=findUnit(params.unitId); if(!f) return el('div','empty','الدرس غير موجود');
   var u=f.unit,w=el('div','screen');
