@@ -3,8 +3,8 @@
 تطبيق أندرويد للتعلّم، شغّال بدون أي اتصال بالإنترنت: مفيش صلاحية إنترنت في التطبيق أصلًا، وكل المحتوى والصوت مدمج جوه الملف.
 
 ## التحميل
-- آخر نسخة APK: [masar-5.19.apk](https://github.com/moffr77/english-offline/releases/download/v5.19/masar-5.19.apk) — حوالي 17.1 ميجا ، versionCode 59.
-- المصدر كامل (كل الملفات: app.js و app.css و data.js و audio.js و content والبناء): [masar-source-5.19.zip](https://github.com/moffr77/english-offline/releases/download/v5.19/masar-source-5.19.zip)
+- آخر نسخة APK: [masar-5.20.apk](https://github.com/moffr77/english-offline/releases/download/v5.20/masar-5.20.apk) — حوالي 17.1 ميجا ، versionCode 60.
+- المصدر كامل (كل الملفات: app.js و app.css و data.js و audio.js و content والبناء): [masar-source-5.20.zip](https://github.com/moffr77/english-offline/releases/download/v5.20/masar-source-5.20.zip)
 
 ## المسارات
 - **إنجليزي**: الحروف والأصوات، أكثر من 1500 كلمة بالأمثلة والنطق، 180 عبارة يومية في 15 موقف، 24 درس قواعد، 12 محادثة مسموعة، 30 فعل شاذ، 12 نص قراءة بأسئلة فهم، وتمارين استماع.
@@ -51,7 +51,7 @@ BT=/path/to/build-tools JAR=/path/to/android.jar JDK=/path/to/jdk/bin KEYSTORE=/
 
 **ملاحظة عن الأرقام:** كل الأرقام المعروضة لاتينية 0-9. التحويل مركزي في `toAr` جوه `app.js` — أي سكان على الملفات لازم يستثني `toAr` بالاسم (فيه نطاق `[٠-٩]` وجدول تحويل)، أو يفحص النص المعروض على الشاشات بس.
 
-**الترقيم:** `VERSION` فيه اسم الإصدار ورقمه، وهو نفسه الـrelease tag ونفسه اسم ملف الـAPK. مثال: `5.19` / `59` → tag `v5.19` → `masar-5.19.apk`.
+**الترقيم:** `VERSION` فيه اسم الإصدار ورقمه، وهو نفسه الـrelease tag ونفسه اسم ملف الـAPK. مثال: `5.20` / `60` → tag `v5.20` → `masar-5.20.apk`.
 
 ## الرخصة
 MIT — شوف \`LICENSE\`.
@@ -59,7 +59,7 @@ MIT — شوف \`LICENSE\`.
 ## الصوت في الريبو (قرار مقصود)
 
 `audio.js` (٢٤ ميجا، كل الروايات الصوتية كـogg داخل الملف) **مرفوع في الريبو عن قصد**،
-وهو نفس الملف اللي جوه APK النسخة 5.19 المنشورة.
+وهو نفس الملف اللي جوه APK النسخة 5.18 المنشورة.
 
 السبب: الصوت محتوى بيتبني عليه التطبيق، و`gen_audio.py` محتاج piper (موديل TTS) في مسار
 محدد على جهاز واحد. لو الصوت ماكانش في الريبو، يبقى أي كلون نضيف **مش قادر يطلّع نفس
