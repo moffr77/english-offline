@@ -17,7 +17,7 @@ function daysAr(n,short){
 
 /* ---------- state ---------- */
 var KEY='masar.v1';
-var S={xp:0,streak:0,lastDay:'',done:{},wrong:{},seen:{},theme:'dark',fav:{},fs:1};
+var S={xp:0,streak:0,lastDay:'',done:{},wrong:{},seen:{},theme:'dark',fav:{},fs:1,hist:{},name:''};
 function load(){try{var r=JSON.parse(localStorage.getItem(KEY)||'{}');for(var k in S) if(r[k]!==undefined) S[k]=r[k];}catch(e){}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function dayKey(d){d=d||new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
@@ -117,7 +117,7 @@ function trackProgress(track){
   return {done:done,tot:tot,pct:tot?Math.round(done*100/tot):0};
 }
 function wrongCount(){var n=0;for(var k in S.wrong) if(S.wrong[k]>0) n++;return n}
-function addXp(n){S.xp=(S.xp||0)+n;save()}
+function addXp(n){S.xp=(S.xp||0)+n;var dk=dayKey();S.hist=S.hist||{};S.hist[dk]=(S.hist[dk]||0)+n;save()}
 
 /* ---------- theme ---------- */
 function applyTheme(){document.body.classList.toggle('light',S.theme==='light');var m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('content',S.theme==='light'?'#FAF6EC':'#0B0C0F')}
@@ -253,6 +253,7 @@ function screenHome(){
   });
   if(rdUnit) planRow('نص قراءة: '+rdUnit.title,'قراءة قصيرة + أسئلة فهم',function(){go('passage',{unitId:rdUnit.id,title:rdUnit.title})});
   planRow('اختبار سريع 10 أسئلة','من كل اللي ذاكرته',function(){startQuickQuiz()});
+  planRow('تدريب سماعي 12 سؤال','اسمع واختار المعنى — من غير ما تشوف الكلمة',function(){startListenDrill()});
   plan.appendChild(planRows);
   w.appendChild(plan);
 
@@ -566,6 +567,20 @@ function buildQuestions(u,listenMode){
   });
   return qs;
 }
+function startListenDrill(){
+  var pool=[];
+  DATA.tracks.forEach(function(t){t.units.forEach(function(u){(u.cards||[]).forEach(function(c,i){ if(c.au&&c.ar&&c.en) pool.push({c:c,u:u,i:i}) })});});
+  if(pool.length<8){toast('لسه مفيش كلمات كفاية');return}
+  var picked=pickN(pool,Math.min(12,pool.length));
+  var all=pool.map(function(x){return x.c});
+  var qs=picked.map(function(x){
+    var others=pickN(all.filter(function(c){return c.ar!==x.c.ar}),3);
+    var opts=shuffle([x.c].concat(others));
+    return {q:'اسمع واختار المعنى الصح',au:x.c.au,opts:opts.map(function(o){return o.ar}),a:opts.indexOf(x.c),card:x.c,ci:x.i,key:x.u.id+'#'+x.i,why:x.c.en+' = '+x.c.ar};
+  });
+  Q={unit:{id:'listen',title:'تدريب سماعي',kind:'words'},qs:qs,i:0,correct:0,answered:false,drill:true};
+  go('quiz',{unitId:'listen',title:'تدريب سماعي'});
+}
 function startQuickQuiz(){
   var pool=[];
   DATA.tracks.forEach(function(t){t.units.forEach(function(u){(u.cards||[]).forEach(function(c,i){ if(c.en&&c.ar) pool.push({c:c,u:u,i:i}) })})});
@@ -612,7 +627,7 @@ function screenQuiz(params){
       var val=(ti.value||'').trim().toLowerCase().replace(/\s+/g,' ');
       var ok=val===String(q.answer).trim().toLowerCase();
       Q.answered=true; if(ok) Q.correct++;
-      var kk=cardKey(Q.unit,q.ci);
+      var kk=(q.key||cardKey(Q.unit,q.ci));
       if(ok){ if(S.wrong[kk]){S.wrong[kk]--; if(S.wrong[kk]<=0) delete S.wrong[kk]} }
       else { S.wrong[kk]=(S.wrong[kk]||0)+1; Q.missed=Q.missed||[]; Q.missed.push(q.card); }
       save();
@@ -638,10 +653,10 @@ function screenQuiz(params){
       if(Q.answered) return;
       Q.answered=true;
       var good=(k===q.a);
-      if(good){Q.correct++;b.classList.add('good');if(q.card&&q.ci!=null){var kk=cardKey(Q.unit,q.ci);if(S.wrong[kk]){S.wrong[kk]--;if(S.wrong[kk]<=0) delete S.wrong[kk]}}}
+      if(good){Q.correct++;b.classList.add('good');if(q.card&&q.ci!=null){var kk=(q.key||cardKey(Q.unit,q.ci));if(S.wrong[kk]){S.wrong[kk]--;if(S.wrong[kk]<=0) delete S.wrong[kk]}}}
       else{b.classList.add('bad');
         $$('.opt',opts).forEach(function(x,j){if(j===q.a)x.classList.add('good')});
-        if(q.card&&q.ci!=null){var kk2=cardKey(Q.unit,q.ci);S.wrong[kk2]=(S.wrong[kk2]||0)+1}
+        if(q.card&&q.ci!=null){var kk2=(q.key||cardKey(Q.unit,q.ci));S.wrong[kk2]=(S.wrong[kk2]||0)+1}
         Q.missed=Q.missed||[]; if(q.card) Q.missed.push(q.card);
       }
       save();
@@ -701,10 +716,10 @@ function quizResult(w){
     w.appendChild(mc);
   }
   var row=el('div','btn-row');
-  var again=el('button','btn ghost','أعد المحاولة'); again.addEventListener('click',function(){Q.quick?startQuickQuiz():startQuiz(Q.unit)});
+  var again=el('button','btn ghost','أعد المحاولة'); again.addEventListener('click',function(){Q.drill?startListenDrill():(Q.quick?startQuickQuiz():startQuiz(Q.unit))});
   var next=el('button','btn primary','رجوع للدروس');
   next.addEventListener('click',function(){
-    if(Q.quick){stack=[];go('home',{},true);return}
+    if(Q.quick||Q.drill){stack=[];go('home',{},true);return}
     var f=findUnit(Q.unit.id); stack=[]; go('track',{trackId:f.track.id,title:f.track.name},true);
   });
   row.appendChild(again); row.appendChild(next); w.appendChild(row);
@@ -797,6 +812,13 @@ function screenProgress(){
     '<div class="stat"><div class="sv">'+toAr(wrongCount())+'</div><div class="sl">كلمة محتاجة مراجعة</div></div>'+
     '</div>';
   w.appendChild(c);
+  var hc=el('div','card'); hc.style.marginTop='12px';
+  var days=[],mx=1;
+  for(var kk7=6;kk7>=0;kk7--){var dd=new Date();dd.setDate(dd.getDate()-kk7);var dkey=dayKey(dd);var vv=(S.hist&&S.hist[dkey])||0;if(vv>mx)mx=vv;
+    days.push({v:vv,dow:['الأحد','الاتنين','التلات','الأربع','الخميس','الجمعة','السبت'][dd.getDay()]})}
+  hc.innerHTML='<div class="h2" style="margin:0">آخر 7 أيام</div><div class="muted" style="margin-top:2px">النقط اللي كسبتها كل يوم</div>'+
+    '<div class="week">'+days.map(function(x){var h=Math.round(x.v*100/mx);return '<div class="wd"><div class="wv">'+toAr(x.v)+'</div><div class="wbar"><i style="height:'+(x.v?Math.max(8,h):3)+'%"></i></div><div class="wl">'+x.dow.slice(0,3)+'</div></div>'}).join('')+'</div>';
+  w.appendChild(hc);
   DATA.tracks.forEach(function(t){
     var p=trackProgress(t);
     var d=el('div','card'); d.style.marginTop='12px';
