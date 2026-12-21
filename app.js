@@ -17,7 +17,7 @@ function daysAr(n,short){
 
 /* ---------- state ---------- */
 var KEY='masar.v1';
-var S={xp:0,streak:0,lastDay:'',done:{},wrong:{},seen:{},theme:'dark',fav:{},fs:1,hist:{},name:'',ok:{},known:{},flashBest:0,level:'',onboarded:false,remind:{on:false,h:20,m:0}};
+var S={xp:0,streak:0,lastDay:'',done:{},wrong:{},seen:{},theme:'dark',fav:{},fs:1,hist:{},name:'',ok:{},known:{},answers:{right:0,total:0},bestStreak:0,flashBest:0,level:'',onboarded:false,remind:{on:false,h:20,m:0}};
 function load(){try{var r=JSON.parse(localStorage.getItem(KEY)||'{}');for(var k in S) if(r[k]!==undefined) S[k]=r[k];}catch(e){}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function dayKey(d){d=d||new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
@@ -25,6 +25,7 @@ function touchStreak(){
   var t=dayKey(); if(S.lastDay===t) return;
   var y=new Date(); y.setDate(y.getDate()-1);
   S.streak=(S.lastDay===dayKey(y))?(S.streak||0)+1:1;
+  if((S.streak||0)>(S.bestStreak||0)) S.bestStreak=S.streak;
   S.lastDay=t; save(); paintStreak();
 }
 function paintStreak(){var n=$('#streakNum'); if(n) n.textContent=daysAr(S.streak||0,true); var l=$('#streakLbl'); if(l) l.hidden=true}
@@ -119,6 +120,8 @@ function trackProgress(track){
 function wrongCount(){var n=0;for(var k in S.wrong) if(S.wrong[k]>0) n++;return n}
 function markAnswer(kk,good){
   if(!kk) return;
+  S.answers=S.answers||{right:0,total:0};
+  S.answers.total++; if(good) S.answers.right++;
   if(good){
     S.known[kk]=1;
     S.ok[kk]=(S.ok[kk]||0)+1;
@@ -422,6 +425,10 @@ function screenFavs(){
     list.appendChild(row);
   });
   w.appendChild(list);
+  var dr=el('button','btn primary','تدرّب على كلماتي المحفوظة');
+  dr.style.marginTop='14px';
+  dr.addEventListener('click',function(){ startFavDrill() });
+  w.appendChild(dr);
   return w;
 }
 
@@ -468,6 +475,38 @@ function screenTrack(params){
   return w;
 }
 
+function startFavDrill(){
+  var keys=Object.keys(S.fav||{});
+  if(keys.length<4){ toast('علّم على 4 كلمات بنجمة على الأقل'); return }
+  var items=[];
+  keys.forEach(function(k){
+    var p=String(k).split('#'), f=findUnit(p[0]); if(!f) return;
+    var idx=parseInt(p[1],10), c=(f.unit.cards||[])[idx]; if(!c||!c.en||!c.ar) return;
+    items.push({key:k,unit:f.unit,idx:idx,card:c,n:1});
+  });
+  if(items.length<4){ toast('الكلمات المحفوظة مش كفاية'); return }
+  startHardDrill(items,'كلماتي المحفوظة');
+}
+function playAllCards(unit,btn){
+  var cards=(unit.cards||[]).filter(function(c){return c.au});
+  if(!cards.length){ toast('مفيش صوت في الدرس ده'); return }
+  var i=0, stop=false;
+  if(btn){ btn.textContent='وقّف التشغيل'; btn.dataset.playing='1' }
+  var stopFn=function(){ stop=true; if(btn){ btn.textContent='اسمع كل الكلمات'; delete btn.dataset.playing } try{ if(player){player.pause()} }catch(e){} };
+  if(btn) btn.addEventListener('click',function(){ if(btn.dataset.playing) stopFn() },{once:false});
+  var next=function(){
+    if(stop||i>=cards.length){ if(btn){ btn.textContent='اسمع كل الكلمات'; delete btn.dataset.playing } return }
+    var c=cards[i++];
+    ensureGroup(audioGroup(c.au)).then(function(){
+      if(stop) return;
+      var d=window.__AUD&&window.__AUD[c.au];
+      if(!d){ return }
+      var a=new Audio(d); player=a; a.onended=function(){ setTimeout(next,220) };
+      a.play().catch(function(){});
+    });
+  };
+  next();
+}
 function screenStudy(params){
   var f=findUnit(params.unitId); if(!f) return el('div','empty','الدرس غير موجود');
   var u=f.unit, i=params.idx||0;
@@ -515,6 +554,10 @@ function screenStudy(params){
   var ep=$('.explay',card); if(ep) ep.addEventListener('click',function(){playKey(c.auEx,ep)});
   w.appendChild(card);
 
+  var pa=el('button','btn ghost','اسمع كل الكلمات');
+  pa.style.marginTop='10px';
+  pa.addEventListener('click',function(){ playAllCards(u,pa) });
+  w.appendChild(pa);
   var last=i>=u.cards.length-1;
   var row=el('div','btn-row');
   var prev=el('button','btn ghost','السابق'); prev.disabled=(i===0);
@@ -863,6 +906,19 @@ function screenProgress(){
       '</div>';
   })();
   w.appendChild(wk);
+  var ac=el('div','card'); ac.style.marginTop='12px';
+  (function(){
+    var a=S.answers||{right:0,total:0};
+    var acc=a.total?Math.round(a.right*100/a.total):0;
+    ac.innerHTML='<div class="h2" style="margin:0">دقة الإجابات</div>'+
+      '<div class="stat-grid" style="margin-top:10px">'+
+      '<div class="stat"><div class="sv">'+toAr(acc)+'٪</div><div class="sl">دقة من '+toAr(a.total)+' إجابة</div></div>'+
+      '<div class="stat"><div class="sv">'+toAr(a.right)+'</div><div class="sl">إجابة صح</div></div>'+
+      '<div class="stat"><div class="sv">'+daysAr(S.bestStreak||0,true)+'</div><div class="sl">أطول سلسلة</div></div>'+
+      '<div class="stat"><div class="sv">'+daysAr(S.streak||0,true)+'</div><div class="sl">السلسلة الحالية</div></div>'+
+      '</div>';
+  })();
+  w.appendChild(ac);
   DATA.tracks.forEach(function(t){
     var p=trackProgress(t);
     var d=el('div','card'); d.style.marginTop='12px';
