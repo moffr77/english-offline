@@ -17,7 +17,7 @@ function daysAr(n,short){
 
 /* ---------- state ---------- */
 var KEY='masar.v1';
-var S={xp:0,streak:0,lastDay:'',done:{},wrong:{},seen:{},theme:'dark',fav:{},fs:1,hist:{},name:'',ok:{},level:'',onboarded:false,remind:{on:false,h:20,m:0}};
+var S={xp:0,streak:0,lastDay:'',done:{},wrong:{},seen:{},theme:'dark',fav:{},fs:1,hist:{},name:'',ok:{},known:{},flashBest:0,level:'',onboarded:false,remind:{on:false,h:20,m:0}};
 function load(){try{var r=JSON.parse(localStorage.getItem(KEY)||'{}');for(var k in S) if(r[k]!==undefined) S[k]=r[k];}catch(e){}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function dayKey(d){d=d||new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
@@ -120,6 +120,7 @@ function wrongCount(){var n=0;for(var k in S.wrong) if(S.wrong[k]>0) n++;return 
 function markAnswer(kk,good){
   if(!kk) return;
   if(good){
+    S.known[kk]=1;
     S.ok[kk]=(S.ok[kk]||0)+1;
     if((S.ok[kk]||0)>=3){ delete S.ok[kk]; delete S.wrong[kk]; }
   } else {
@@ -163,6 +164,7 @@ document.addEventListener('click',function(e){
 
 /* ---------- screens ---------- */
 function render(screen,params,isBack){
+  if(screen!=='flash'&&FL&&FL.timer){ clearInterval(FL.timer); FL.timer=null }
   var v=$('#view'); v.innerHTML='';
   var node;
   if(screen==='home'){node=screenHome();setTab('home');setBar('مَسَار','تعلّم بدون إنترنت',false)}
@@ -181,6 +183,7 @@ function render(screen,params,isBack){
   else if(screen==='passage'){node=screenPassage(params);setBar(params.title||'قراءة','نص وأسئلة فهم',true)}
   else if(screen==='welcome'){node=screenWelcome();setBar('أهلًا بيك في مَسَار','خطوة واحدة قبل ما نبدأ',false)}
   else if(screen==='hard'){node=screenHard();setBar('كلماتي الصعبة','بتتشال لما تجاوبها صح 3 مرات ورا بعض',true)}
+  else if(screen==='flash'){node=screenFlash();setBar('مراجعة سريعة 60 ثانية','عدّاد ونقاط',true)}
   else {node=screenHome();setTab('home')}
   v.appendChild(node);
   v.style.zoom=(S.fs&&S.fs>1)?S.fs:'';
@@ -278,6 +281,7 @@ function screenHome(){
   if(rdUnit) planRow('نص قراءة: '+rdUnit.title,'قراءة قصيرة + أسئلة فهم',function(){go('passage',{unitId:rdUnit.id,title:rdUnit.title})});
   planRow('اختبار سريع 10 أسئلة','من كل اللي ذاكرته',function(){startQuickQuiz()});
   planRow('تدريب سماعي 12 سؤال','اسمع واختار المعنى — من غير ما تشوف الكلمة',function(){startListenDrill()});
+  planRow('مراجعة سريعة 60 ثانية','فلاش كاردز بعدّاد ونقاط — أفضل نتيجة: '+toAr(S.flashBest||0),function(){startFlash()});
   plan.appendChild(planRows);
   w.appendChild(plan);
 
@@ -856,6 +860,14 @@ function screenProgress(){
     d.appendChild(btn);
     w.appendChild(d);
   });
+  var bd=el('div','card'); bd.style.marginTop='12px';
+  var bl=badgesList(), got=bl.filter(function(b){return b.ok}).length;
+  bd.innerHTML='<div class="row between"><div class="h2" style="margin:0">الشارات</div><div class="chip">'+toAr(got)+' من '+toAr(bl.length)+'</div></div>'+
+    '<div class="badges">'+bl.map(function(b){
+      return '<div class="badge'+(b.ok?' on':'')+'"><div class="bi">'+b.icon+'</div><div class="bn">'+esc(b.name)+'</div><div class="bs">'+esc(b.sub)+'</div></div>';
+    }).join('')+'</div>';
+  w.appendChild(bd);
+
   var nm=el('div','card'); nm.style.marginTop='12px';
   nm.innerHTML='<div class="h2">الاسم على الشهادة</div>';
   var inp=el('input'); inp.type='text'; inp.value=S.name||'محمد عبده';
@@ -949,6 +961,94 @@ function screenProgress(){
   });
   rs.appendChild(rb); w.appendChild(rs);
   return w;
+}
+
+/* ---------- flashcards (60s) ---------- */
+var FL=null;
+function startFlash(){
+  var pool=[];
+  DATA.tracks.forEach(function(t){t.units.forEach(function(u){(u.cards||[]).forEach(function(c,i){ if(c.en&&c.ar) pool.push({c:c,u:u,i:i}) })});});
+  if(pool.length<10){ toast('لسه مفيش كلمات كفاية'); return }
+  FL={pool:pickN(pool,Math.min(60,pool.length)),i:0,score:0,left:60,revealed:false,timer:null,done:false,right:0,wrong:0};
+  go('flash',{});
+}
+function flashTick(){
+  if(!FL||FL.done) return;
+  FL.left--;
+  var t=$('#flashTime'); if(t) t.textContent=toAr(FL.left);
+  if(FL.left<=0){ flashFinish() }
+}
+function flashFinish(){
+  if(!FL||FL.done) return;
+  FL.done=true;
+  if(FL.timer){ clearInterval(FL.timer); FL.timer=null }
+  if(FL.score>(S.flashBest||0)) S.flashBest=FL.score;
+  addXp(FL.score); touchStreak(); save();
+  render('flash',{},true);
+}
+function screenFlash(){
+  var w=el('div','screen');
+  if(!FL){ return el('div','empty','ابدأ من الرئيسية') }
+  if(FL.done){
+    var c=el('div','card');
+    c.innerHTML='<div class="score-ring" style="--p:'+Math.min(100,Math.round(FL.score*100/30))+'"><div class="v">'+toAr(FL.score)+'</div><div class="l">نقطة في 60 ثانية</div></div>'+
+      '<div class="stat-grid" style="margin-top:14px">'+
+      '<div class="stat"><div class="sv">'+toAr(FL.right)+'</div><div class="sl">عرفتها</div></div>'+
+      '<div class="stat"><div class="sv">'+toAr(FL.wrong)+'</div><div class="sl">مش عارف</div></div>'+
+      '<div class="stat"><div class="sv">'+toAr(FL.i)+'</div><div class="sl">بطاقة</div></div>'+
+      '<div class="stat"><div class="sv">'+toAr(S.flashBest||0)+'</div><div class="sl">أفضل نتيجة</div></div>'+
+      '</div>';
+    w.appendChild(c);
+    var row=el('div','btn-row');
+    var again=el('button','btn primary','جرّب تاني');
+    again.addEventListener('click',function(){ startFlash() });
+    var home=el('button','btn ghost','الرئيسية');
+    home.addEventListener('click',function(){ stack=[]; go('home',{},true) });
+    row.appendChild(again); row.appendChild(home); w.appendChild(row);
+    return w;
+  }
+  var head=el('div','row between');
+  head.innerHTML='<div class="chip">وقت</div><div class="qnum"><span id="flashTime">'+toAr(FL.left)+'</span> ثانية · '+toAr(FL.score)+' نقطة</div>';
+  w.appendChild(head);
+  var bar=el('div','bar'); bar.innerHTML='<i style="width:'+Math.round(FL.left*100/60)+'%"></i>'; w.appendChild(bar);
+  var it=FL.pool[FL.i%FL.pool.length];
+  var card=el('div','flash'); card.style.marginTop='14px';
+  card.innerHTML='<div class="en" data-au="'+esc(it.c.au||'')+'">'+esc(it.c.en)+'</div>'+
+    (it.c.ph?'<div class="ph">'+esc(it.c.ph)+'</div>':'')+
+    (FL.revealed?('<div class="ar">'+esc(it.c.ar)+'</div>'):'<div class="ar" style="opacity:.35">؟</div>');
+  w.appendChild(card);
+  var row=el('div','btn-row');
+  if(!FL.revealed){
+    var rev=el('button','btn primary','اعرف المعنى');
+    rev.addEventListener('click',function(){ FL.revealed=true; playKey(it.c.au); render('flash',{},true) });
+    row.appendChild(rev);
+  } else {
+    var ok=el('button','btn primary','عرفتها +5');
+    ok.addEventListener('click',function(){ FL.score+=5; FL.right++; markAnswer(it.u.id+'#'+it.i,true); FL.i++; FL.revealed=false; render('flash',{},true) });
+    var no=el('button','btn ghost','مش عارف');
+    no.addEventListener('click',function(){
+      markAnswer(it.u.id+'#'+it.i,false);
+      FL.wrong++; FL.i++; FL.revealed=false; render('flash',{},true);
+    });
+    row.appendChild(ok); row.appendChild(no);
+  }
+  w.appendChild(row);
+  if(!FL.timer){ FL.timer=setInterval(flashTick,1000) }
+  return w;
+}
+
+/* ---------- badges ---------- */
+function badgesList(){
+  var known=Object.keys(S.known||{}).length;
+  var doneN=Object.keys(S.done||{}).length;
+  var bestDone=0; for(var k in S.done){ if((S.done[k]||0)>bestDone) bestDone=S.done[k] }
+  return [
+    {id:'first', name:'أول درس', ok:doneN>=1, sub:'خلّصت أول درس', icon:'★'},
+    {id:'w100', name:'100 كلمة', ok:known>=100, sub:toAr(known)+' من 100 كلمة جاوبتها صح', icon:'✎'},
+    {id:'streak7', name:'7 أيام ورا بعض', ok:(S.streak||0)>=7, sub:daysAr(S.streak||0)+' سلسلة', icon:'⌛'},
+    {id:'test', name:'اختبار كامل', ok:bestDone>=70, sub:'نتيجة 70٪ أو أكتر في تمرين', icon:'✓'},
+    {id:'flash15', name:'مراجعة سريعة', ok:(S.flashBest||0)>=15, sub:'15 نقطة في 60 ثانية', icon:'⚡'}
+  ];
 }
 
 /* ---------- welcome + level plan ---------- */
@@ -1154,6 +1254,22 @@ function screenLibrary(){
 
 /* ---------- search ---------- */
 var SEARCH_INDEX=null;
+function unitScreenFor(u){
+  if(!u) return 'study';
+  if(u.kind==='passage') return 'passage';
+  if(u.kind==='dialogue') return 'dialogue';
+  if(u.kind==='code') return 'code';
+  if(u.kind==='read') return 'read';
+  if(u.kind==='mixed') return 'quiz';
+  return 'study';
+}
+function openUnitHit(unitId){
+  var f=findUnit(unitId); if(!f) return;
+  var u=f.unit, sc=unitScreenFor(u);
+  if(sc==='study') go('study',{unitId:u.id,title:u.title,idx:0});
+  else if(sc==='quiz') startQuiz(u);
+  else go(sc,{unitId:u.id,title:u.title});
+}
 function buildSearchIndex(){
   if(SEARCH_INDEX) return SEARCH_INDEX;
   var seen={}, out=[];
@@ -1163,8 +1279,11 @@ function buildSearchIndex(){
         var k=(c.en||'')+'|'+(c.ar||'');
         if(!c.en||seen[k]) return;
         seen[k]=1;
-        out.push({en:c.en,ar:c.ar,ex:c.ex||'',au:c.au||'',unit:u.id});
+        out.push({t:'w',en:c.en,ar:c.ar,ex:c.ex||'',au:c.au||'',unit:u.id,card:true});
       });
+      var blob=[u.title||'',u.sub||'',u.section||'',u.intro||'',u.rule||'',u.text||'',
+        (u.points||[]).join(' '), (u.lines||[]).join(' '), (u.items||[]).map(function(x){return (x.en||'')+' '+(x.ar||'')}).join(' ')].join(' ');
+      if((u.title||'').trim()) out.push({t:'u',en:u.title,ar:(u.sub||u.section||''),ex:'',au:'',unit:u.id,kind:u.kind||'',blob:blob,card:false});
     });
   });
   SEARCH_INDEX=out; return out;
@@ -1184,16 +1303,26 @@ function screenSearch(){
   function render2(q){
     list.innerHTML='';
     q=(q||'').trim().toLowerCase();
-    if(q.length<1){meta.textContent='عندك '+toAr(idx.length)+' كلمة وعبارة — اكتب حرف واحد وابدأ';return}
-    var hits=idx.filter(function(c){return c.en.toLowerCase().indexOf(q)===0||c.ar.indexOf(q)===0||c.en.toLowerCase().indexOf(q)>0});
+    if(q.length<1){meta.textContent='عندك '+toAr(idx.length)+' نتيجة في كل التطبيق — كلمات ودروس ونصوص ومكتبة — اكتب حرف واحد وابدأ';return}
+    var hits=idx.filter(function(c){
+      if(c.t==='u') return (c.en||'').toLowerCase().indexOf(q)>=0||(c.ar||'').indexOf(q)>=0||(c.blob||'').toLowerCase().indexOf(q)>=0;
+      return c.en.toLowerCase().indexOf(q)>=0||(c.ar||'').indexOf(q)>=0;
+    });
     meta.textContent=hits.length?('لقينا '+toAr(hits.length)+' نتيجة'):'مفيش نتائج — جرب كلمة تانية';
     hits.slice(0,40).forEach(function(c){
       var r=el('div','lesson');
-      r.innerHTML='<div class="grow"><div class="ltitle" style="direction:ltr;text-align:right">'+esc(c.en)+'</div>'+
-        '<div class="lsub">'+esc(c.ar)+(c.ex?' <span dir="ltr" style="display:inline-block;opacity:.85">'+esc(c.ex)+'</span>':'')+'</div></div>'+
-        '<div class="mini-play">'+IC_PLAY+'</div>';
-      var pb=$('.mini-play',r);
-      pb.addEventListener('click',function(ev){ev.stopPropagation();playKey(c.au,pb)});
+      if(c.t==='u'){
+        r.innerHTML='<div class="grow"><div style="font-size:16px;font-weight:800">'+esc(c.en)+'</div>'+
+          '<div class="lsub">'+esc(c.ar||'')+' · '+esc(c.kind||'درس')+'</div></div><div class="chev">‹</div>';
+        r.addEventListener('click',function(){ openUnitHit(c.unit) });
+      } else {
+        r.innerHTML='<div class="grow"><div class="ltitle"'+(c.au?' data-au="'+esc(c.au)+'"':'')+' style="direction:ltr;text-align:right">'+esc(c.en)+'</div>'+
+          '<div class="lsub">'+esc(c.ar)+(c.ex?' <span dir="ltr" style="display:inline-block;opacity:.85">'+esc(c.ex)+'</span>':'')+'</div></div>'+
+          '<div class="mini-play">'+IC_PLAY+'</div>';
+        var pb=$('.mini-play',r);
+        pb.addEventListener('click',function(ev){ev.stopPropagation();playKey(c.au,pb)});
+        r.addEventListener('click',function(){ openUnitHit(c.unit) });
+      }
       list.appendChild(r);
     });
   }
