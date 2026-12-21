@@ -3,8 +3,8 @@
 تطبيق أندرويد للتعلّم، شغّال بدون أي اتصال بالإنترنت: مفيش صلاحية إنترنت في التطبيق أصلًا، وكل المحتوى والصوت مدمج جوه الملف.
 
 ## التحميل
-- آخر نسخة APK: [masar-5.20.apk](https://github.com/moffr77/english-offline/releases/download/v5.20/masar-5.20.apk) — حوالي 17.1 ميجا ، versionCode 60.
-- المصدر كامل (كل الملفات: app.js و app.css و data.js و audio.js و content والبناء): [masar-source-5.20.zip](https://github.com/moffr77/english-offline/releases/download/v5.20/masar-source-5.20.zip)
+- آخر نسخة APK: [masar-5.21.apk](https://github.com/moffr77/english-offline/releases/download/v5.21/masar-5.21.apk) — حوالي 17.1 ميجا ، versionCode 61.
+- المصدر كامل (كل الملفات: app.js و app.css و data.js و audio.js و content والبناء): [masar-source-5.21.zip](https://github.com/moffr77/english-offline/releases/download/v5.21/masar-source-5.21.zip)
 
 ## المسارات
 - **إنجليزي**: الحروف والأصوات، أكثر من 1500 كلمة بالأمثلة والنطق، 180 عبارة يومية في 15 موقف، 24 درس قواعد، 12 محادثة مسموعة، 30 فعل شاذ، 12 نص قراءة بأسئلة فهم، وتمارين استماع.
@@ -51,7 +51,7 @@ BT=/path/to/build-tools JAR=/path/to/android.jar JDK=/path/to/jdk/bin KEYSTORE=/
 
 **ملاحظة عن الأرقام:** كل الأرقام المعروضة لاتينية 0-9. التحويل مركزي في `toAr` جوه `app.js` — أي سكان على الملفات لازم يستثني `toAr` بالاسم (فيه نطاق `[٠-٩]` وجدول تحويل)، أو يفحص النص المعروض على الشاشات بس.
 
-**الترقيم:** `VERSION` فيه اسم الإصدار ورقمه، وهو نفسه الـrelease tag ونفسه اسم ملف الـAPK. مثال: `5.20` / `60` → tag `v5.20` → `masar-5.20.apk`.
+**الترقيم:** `VERSION` فيه اسم الإصدار ورقمه، وهو نفسه الـrelease tag ونفسه اسم ملف الـAPK. مثال: `5.21` / `60` → tag `v5.21` → `masar-5.21.apk`.
 
 ## الرخصة
 MIT — شوف \`LICENSE\`.
