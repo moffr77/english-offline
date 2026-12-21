@@ -17,7 +17,7 @@ function daysAr(n,short){
 
 /* ---------- state ---------- */
 var KEY='masar.v1';
-var S={xp:0,streak:0,lastDay:'',done:{},wrong:{},seen:{},theme:'dark',fav:{},fs:1,hist:{},name:'',ok:{},known:{},answers:{right:0,total:0},bestStreak:0,flashBest:0,level:'',onboarded:false,remind:{on:false,h:20,m:0}};
+var S={xp:0,streak:0,lastDay:'',done:{},wrong:{},seen:{},theme:'dark',fav:{},fs:1,hist:{},name:'',ok:{},known:{},recent:[],answers:{right:0,total:0},bestStreak:0,flashBest:0,level:'',onboarded:false,remind:{on:false,h:20,m:0}};
 function load(){try{var r=JSON.parse(localStorage.getItem(KEY)||'{}');for(var k in S) if(r[k]!==undefined) S[k]=r[k];}catch(e){}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function dayKey(d){d=d||new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
@@ -285,6 +285,7 @@ function screenHome(){
   if(rdUnit) planRow('نص قراءة: '+rdUnit.title,'قراءة قصيرة + أسئلة فهم',function(){go('passage',{unitId:rdUnit.id,title:rdUnit.title})});
   planRow('اختبار سريع 10 أسئلة','من كل اللي ذاكرته',function(){startQuickQuiz()});
   planRow('تدريب سماعي 12 سؤال','اسمع واختار المعنى — من غير ما تشوف الكلمة',function(){startListenDrill()});
+  if((S.recent||[]).length>=4) planRow('راجع آخر '+(S.recent.length>=12?'12':toAr(S.recent.length))+' كلمة شفتها','تمرين سريع على اللي عدّى عليك',function(){startRecentDrill()});
   planRow('مراجعة سريعة 60 ثانية','فلاش كاردز بعدّاد ونقاط — أفضل نتيجة: '+toAr(S.flashBest||0),function(){startFlash()});
   plan.appendChild(planRows);
   w.appendChild(plan);
@@ -475,6 +476,16 @@ function screenTrack(params){
   return w;
 }
 
+function startRecentDrill(){
+  var items=[];
+  (S.recent||[]).forEach(function(x){
+    var p=String(x.k).split('#'), f=findUnit(p[0]); if(!f) return;
+    var idx=parseInt(p[1],10), c=(f.unit.cards||[])[idx]; if(!c||!c.en||!c.ar) return;
+    items.push({key:x.k,unit:f.unit,idx:idx,card:c,n:1});
+  });
+  if(items.length<4){ toast('لسه محتاج تفتح دروس أكتر'); return }
+  startHardDrill(items.slice(0,12),'آخر الكلمات');
+}
 function startFavDrill(){
   var keys=Object.keys(S.fav||{});
   if(keys.length<4){ toast('علّم على 4 كلمات بنجمة على الأقل'); return }
@@ -575,6 +586,11 @@ function screenStudy(params){
   w.appendChild(tip);
   if(!S.seen[u.id]){S.seen[u.id]=1}
   S.last={unitId:u.id,idx:i,title:u.title,ts:Date.now()};
+  S.recent=S.recent||[];
+  var rk=u.id+'#'+i;
+  S.recent=S.recent.filter(function(x){return x.k!==rk});
+  S.recent.unshift({k:rk,ts:Date.now()});
+  if(S.recent.length>30) S.recent.length=30;
   save();
   return w;
 }
@@ -928,9 +944,15 @@ function screenProgress(){
     var btn=el('button','btn','شهادة إتمام المسار');
     btn.style.marginTop='10px';
     btn.disabled=p.pct<100;
-    btn.addEventListener('click',function(){makeCertificate(t)});
+    btn.addEventListener('click',function(){makeCertificate(t,'pdf')});
     if(p.pct<100) btn.textContent='الشهادة بتتفتح لما تخلص كل دروس المسار';
     d.appendChild(btn);
+    if(p.pct>=100){
+      var btnImg=el('button','btn ghost','نزّلها صورة PNG');
+      btnImg.style.marginTop='8px';
+      btnImg.addEventListener('click',function(){ makeCertificate(t,'png') });
+      d.appendChild(btnImg);
+    }
     w.appendChild(d);
   });
   var bd=el('div','card'); bd.style.marginTop='12px';
@@ -1549,7 +1571,8 @@ function buildPdf(jpeg,pxW,pxH,ptW,ptH){
   return out;
 }
 function b64FromBytes(u8){var s='';for(var i=0;i<u8.length;i+=0x8000){s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000))}return btoa(s)}
-function makeCertificate(track){
+function makeCertificate(track,fmt){
+  fmt=fmt||'pdf';
   var name=(S.name||'محمد عبده').trim();
   var certId='MSR-'+String(track.id).toUpperCase()+'-'+Date.now().toString(36).toUpperCase().slice(-6);
   var W=1684,H=1190;
@@ -1608,6 +1631,18 @@ function makeCertificate(track){
   for(var i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
   var pdf=buildPdf(bytes,W,H,842,595);
   var pdf64=b64FromBytes(pdf);
+  if(fmt==='png'){
+    var png64=cv.toDataURL('image/png').split(',')[1];
+    var pname='masar-certificate-'+track.id+'.png';
+    if(window.AndroidSave&&AndroidSave.saveBase64){
+      try{ AndroidSave.saveBase64(pname,'image/png',png64); toast('الشهادة كصورة اتحفظت في التنزيلات'); return }catch(e){}
+    }
+    var ai=document.createElement('a');
+    ai.href='data:image/png;base64,'+png64; ai.download=pname;
+    document.body.appendChild(ai); ai.click(); ai.remove();
+    toast('الشهادة اتنزلت كصورة');
+    return;
+  }
   var fname='masar-certificate-'+track.id+'.pdf';
   if(window.AndroidSave&&AndroidSave.saveBase64){
     try{ AndroidSave.saveBase64(fname,'application/pdf',pdf64); toast('الشهادة اتحفظت في مجلد التنزيلات'); return }catch(e){}
