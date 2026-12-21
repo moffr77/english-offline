@@ -184,6 +184,7 @@ function render(screen,params,isBack){
   else if(screen==='welcome'){node=screenWelcome();setBar('أهلًا بيك في مَسَار','خطوة واحدة قبل ما نبدأ',false)}
   else if(screen==='hard'){node=screenHard();setBar('كلماتي الصعبة','بتتشال لما تجاوبها صح 3 مرات ورا بعض',true)}
   else if(screen==='flash'){node=screenFlash();setBar('مراجعة سريعة 60 ثانية','عدّاد ونقاط',true)}
+  else if(screen==='dlgdrill'){node=screenDialogueDrill(params);setBar(params.title||'تدريب المحادثة','سطر بسطر بالصوت',true)}
   else {node=screenHome();setTab('home')}
   v.appendChild(node);
   v.style.zoom=(S.fs&&S.fs>1)?S.fs:'';
@@ -846,6 +847,22 @@ function screenProgress(){
   hc.innerHTML='<div class="h2" style="margin:0">آخر 7 أيام</div><div class="muted" style="margin-top:2px">النقط اللي كسبتها كل يوم</div>'+
     '<div class="week">'+days.map(function(x){var h=Math.round(x.v*100/mx);return '<div class="wd"><div class="wv">'+toAr(x.v)+'</div><div class="wbar"><i style="height:'+(x.v?Math.max(8,h):3)+'%"></i></div><div class="wl">'+x.dow.slice(0,3)+'</div></div>'}).join('')+'</div>';
   w.appendChild(hc);
+  var wk=el('div','card'); wk.style.marginTop='12px';
+  (function(){
+    var thisW=0,lastW=0,active=0,best=0;
+    for(var i=0;i<7;i++){ var d=new Date(); d.setDate(d.getDate()-i); var k=dayKey(d); var v=(S.hist&&S.hist[k])||0;
+      thisW+=v; if(v>0) active++; if(v>best) best=v; }
+    for(var j=7;j<14;j++){ var d2=new Date(); d2.setDate(d2.getDate()-j); lastW+=(S.hist&&S.hist[dayKey(d2)])||0; }
+    var diff=thisW-lastW;
+    wk.innerHTML='<div class="h2" style="margin:0">الأسبوع ده</div>'+
+      '<div class="stat-grid" style="margin-top:10px">'+
+      '<div class="stat"><div class="sv">'+toAr(thisW)+'</div><div class="sl">نقطة</div></div>'+
+      '<div class="stat"><div class="sv">'+toAr(active)+'</div><div class="sl">يوم نشاط من 7</div></div>'+
+      '<div class="stat"><div class="sv">'+toAr(best)+'</div><div class="sl">أفضل يوم</div></div>'+
+      '<div class="stat"><div class="sv">'+(diff>=0?'+':'-')+toAr(Math.abs(diff))+'</div><div class="sl">مقارنة بالأسبوع اللي فات</div></div>'+
+      '</div>';
+  })();
+  w.appendChild(wk);
   DATA.tracks.forEach(function(t){
     var p=trackProgress(t);
     var d=el('div','card'); d.style.marginTop='12px';
@@ -1093,8 +1110,9 @@ function hardItems(){
   for(var k in S.wrong){ if(S.wrong[k]>0){ var p=k.split('#'); var f=findUnit(p[0]); if(f&&f.unit.cards&&f.unit.cards[+p[1]]) items.push({key:k,unit:f.unit,idx:+p[1],card:f.unit.cards[+p[1]],n:S.wrong[k],ok:S.ok[k]||0}) } }
   return items;
 }
-function startHardDrill(items){
+function startHardDrill(items,title){
   if(!items||!items.length){ toast('مفيش كلمات صعبة'); return }
+  title=title||'كلماتي الصعبة';
   var all=[];
   DATA.tracks.forEach(function(t){t.units.forEach(function(u){(u.cards||[]).forEach(function(c){ if(c.en&&c.ar) all.push(c) })});});
   var qs=pickN(items,Math.min(12,items.length)).map(function(it){
@@ -1102,8 +1120,8 @@ function startHardDrill(items){
     var opts=shuffle([it.card].concat(others));
     return {q:'معنى «'+it.card.en+'» إيه؟',qLtr:true,au:it.card.au,opts:opts.map(function(o){return o.ar}),a:opts.indexOf(it.card),card:it.card,ci:it.idx,key:it.key,why:it.card.en+' = '+it.card.ar};
   });
-  Q={unit:{id:'hard',title:'كلماتي الصعبة',kind:'words'},qs:qs,i:0,correct:0,answered:false,drill:true};
-  go('quiz',{unitId:'hard',title:'كلماتي الصعبة'});
+  Q={unit:{id:'hard',title:title,kind:'words'},qs:qs,i:0,correct:0,answered:false,drill:true};
+  go('quiz',{unitId:'hard',title:title});
 }
 function screenHard(){
   var w=el('div','screen');
@@ -1163,6 +1181,20 @@ function screenReview(){
   var head=el('div','card');
   head.innerHTML='<div class="h2">عندك '+toAr(items.length)+' كلمة محتاجة مراجعة</div><div class="muted">راجعهم دلوقتي: هتسمع الكلمة وتشوف معناها، وبعدين تمرين سريع.</div>';
   w.appendChild(head);
+  var top=items.slice().sort(function(a,b){ return b.n-a.n }).slice(0,5);
+  if(top.length){
+    var tc=el('div','card'); tc.style.marginTop='12px';
+    tc.innerHTML='<div class="h2" style="margin:0">أخطائي المتكررة</div>'+
+      '<div class="muted" style="margin-top:4px">أكتر الكلمات اللي بتغلط فيها</div>'+
+      top.map(function(it){
+        return '<div class="row between" style="margin-top:9px"><div style="direction:ltr;text-align:right;font-weight:800;font-size:14.5px">'+esc(it.card.en)+'</div><div class="chip">'+toAr(it.n)+' غلطة</div></div>';
+      }).join('');
+    var bd=el('button','btn primary','تدرّب على أخطائي المتكررة');
+    bd.style.marginTop='12px';
+    bd.addEventListener('click',function(){ startHardDrill(top,'أخطائي المتكررة') });
+    tc.appendChild(bd);
+    w.appendChild(tc);
+  }
   var list=el('div','section-list');
   items.slice(0,40).forEach(function(it){
     var r=el('div','lesson');
@@ -1379,11 +1411,57 @@ function screenDialogue(params){
     next();
   });
   w.appendChild(playAll);
+  var drillBtn=el('button','btn primary','تدريب المحادثة — سطر بسطر');
+  drillBtn.style.marginTop='10px';
+  drillBtn.addEventListener('click',function(){ startDialogueDrill(u.id) });
+  w.appendChild(drillBtn);
   if(u.quiz&&u.quiz.length){
     var b2=el('button','btn primary','ابدأ التمرين ('+toAr(u.quiz.length)+' أسئلة)'); b2.style.marginTop='10px';
     b2.addEventListener('click',function(){startQuiz(u)});
     w.appendChild(b2);
   }
+  return w;
+}
+
+var DD=null;
+function startDialogueDrill(unitId){
+  var f=findUnit(unitId);
+  if(!f||!f.unit.lines||!f.unit.lines.length){ toast('الحوار مش موجود'); return }
+  DD={unit:f.unit,i:0,revealed:false,heard:0};
+  go('dlgdrill',{unitId:unitId,title:f.unit.title});
+}
+function screenDialogueDrill(params){
+  var f=findUnit(params.unitId); if(!f) return el('div','empty','الحوار مش موجود');
+  var u=f.unit, w=el('div','screen'), lines=u.lines||[];
+  if(!DD||DD.unit.id!==u.id) DD={unit:u,i:0,revealed:false,heard:0};
+  var head=el('div','row between');
+  head.innerHTML='<div class="chip">'+esc(u.title)+'</div><div class="qnum">سطر '+toAr(Math.min(DD.i+1,lines.length))+' من '+toAr(lines.length)+'</div>';
+  w.appendChild(head);
+  var bar=el('div','bar'); bar.innerHTML='<i style="width:'+Math.round((DD.i+1)*100/lines.length)+'%"></i>'; w.appendChild(bar);
+  var ln=lines[DD.i%lines.length];
+  var card=el('div','card'); card.style.marginTop='14px';
+  card.innerHTML='<div class="row between"><span class="chip" style="font-size:10px">'+esc(ln[0])+'</span>'+
+    '<button class="play" style="width:52px;height:52px;margin:0" aria-label="تشغيل">'+IC_PLAY+'</button></div>'+
+    '<div style="direction:ltr;text-align:left;font-size:19px;font-weight:800;line-height:1.65;margin-top:12px" data-au="'+esc(ln[3])+'">'+esc(ln[1])+'</div>'+
+    (DD.revealed?('<div class="muted" style="margin-top:10px;font-size:14px;line-height:1.8">'+esc(ln[2])+'</div>')
+               :('<div class="muted" style="margin-top:10px;font-size:13px;opacity:.5">الترجمة مخفية — دوس «الترجمة» لو محتاجها</div>'));
+  w.appendChild(card);
+  var pb=$('.play',card); if(pb) pb.addEventListener('click',function(){ playKey(ln[3],pb) });
+  setTimeout(function(){ playKey(ln[3]) },280);
+  var row=el('div','btn-row');
+  var tr=el('button','btn ghost',DD.revealed?'اخفي الترجمة':'الترجمة');
+  tr.addEventListener('click',function(){ DD.revealed=!DD.revealed; render('dlgdrill',params,true) });
+  var nx=el('button','btn primary',(DD.i>=lines.length-1)?'خلّصت الحوار':'السطر اللي بعده');
+  nx.addEventListener('click',function(){
+    DD.heard++;
+    if(DD.i>=lines.length-1){
+      DD.i=0; DD.revealed=false; addXp(10); touchStreak();
+      toast('خلصت الحوار كله +10 نقطة');
+      stack=[]; go('dialogue',{unitId:u.id,title:u.title},true); return;
+    }
+    DD.i++; DD.revealed=false; render('dlgdrill',params,true);
+  });
+  row.appendChild(tr); row.appendChild(nx); w.appendChild(row);
   return w;
 }
 
